@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إدارة المتجر | MODA MEN</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f2ee;font-family:Tahoma,Arial;color:#171717}
+header{background:#171717;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center}
+main{max-width:950px;margin:28px auto;padding:0 16px}.panel{background:white;padding:22px;border-radius:12px;margin-bottom:18px;box-shadow:0 3px 15px #0000000b}
+h2{margin-top:0}label{display:block;margin:12px 0 6px;font-weight:bold}
+input,textarea,select{width:100%;padding:12px;border:1px solid #ccc;border-radius:7px;font:inherit}
+textarea{min-height:85px}button{border:0;border-radius:7px;padding:12px 18px;background:#171717;color:white;font-weight:bold;cursor:pointer;margin-top:12px}
+button.secondary{background:#ddd;color:#111}.danger{background:#a22}.hidden{display:none}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.product{display:flex;gap:14px;align-items:center;border-top:1px solid #eee;padding:12px 0}
+.product img{width:75px;height:75px;object-fit:cover;border-radius:8px}.product .grow{flex:1}
+.note{color:#666;font-size:13px;line-height:1.7}.status{margin-top:10px;color:#176b35}
+@media(max-width:600px){.row{grid-template-columns:1fr}}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// إعدادات الاتصال بمشروع Supabase
+const SUPABASE_URL = "https://exhtrkhvmtbalsaqoeow.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_wlLHKlRkBgxDFQfY5j-KRw_LHpVlQsy";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+</script>
+
+</head><body>
+<header><strong>لوحة إدارة MODA MEN</strong><button class="secondary" id="logoutBtn" style="display:none">قفل / تسجيل الخروج</button></header>
+<main>
+<section class="panel" id="loginPanel"><h2>دخول صاحب المتجر</h2>
+<label>البريد الإلكتروني</label><input id="email" type="email" autocomplete="username">
+<label>كلمة المرور</label><input id="password" type="password" autocomplete="current-password">
+<button id="loginBtn">تسجيل الدخول</button><div class="note">هذه الصفحة مخصصة لصاحب المتجر فقط.</div><div id="loginStatus" class="status"></div></section>
+<div id="adminArea" class="hidden">
+<section class="panel"><h2>إعدادات المتجر</h2>
+<label>اسم المتجر</label><input id="storeName" value="MODA MEN">
+<label>رقم واتساب مع رمز الدولة</label><input id="whatsapp" placeholder="مثال: 2135xxxxxxxx">
+<label>وصف المتجر</label><textarea id="storeDesc" placeholder="ملابس رجالية وأحذية"></textarea>
+<button id="saveSettings">حفظ الإعدادات</button><div id="settingsStatus" class="status"></div>
+</section>
+<section class="panel"><h2>إضافة منتج جديد</h2>
+<label>اسم المنتج</label><input id="pName" placeholder="مثال: قميص رجالي">
+<div class="row"><div><label>السعر بالدينار الجزائري</label><input id="pPrice" type="number" min="0" step="1"></div>
+<div><label>القسم</label><select id="pCategory"><option>رجال</option><option>أحذية</option></select></div></div>
+<label>وصف المنتج</label><textarea id="pDescription"></textarea>
+<label>صورة المنتج من جهازك</label><input id="pImage" type="file" accept="image/*">
+<button id="addProduct">إضافة المنتج</button><div id="productStatus" class="status"></div>
+</section>
+<section class="panel"><h2>المنتجات الحالية</h2><div id="productList">جارٍ التحميل...</div></section>
+</div></main>
+<script>
+const $=id=>document.getElementById(id);
+function status(id,msg){$(id).textContent=msg;}
+async function refreshAuth(){
+ const {data}=await db.auth.getSession();
+ const logged=!!data.session;
+ $('loginPanel').classList.toggle('hidden',logged);$('adminArea').classList.toggle('hidden',!logged);$('logoutBtn').style.display=logged?'inline-block':'none';
+ if(logged){await loadSettings();await loadProducts();}
+}
+async function loadSettings(){
+ const {data,error}=await db.from('store_settings').select('*').eq('id',1).maybeSingle();
+ if(data){$('storeName').value=data.store_name||'MODA MEN';$('whatsapp').value=data.whatsapp||'';$('storeDesc').value=data.description||'';}
+}
+async function loadProducts(){
+ const {data,error}=await db.from('products').select('*').order('created_at',{ascending:false});
+ if(error){$('productList').textContent='خطأ في تحميل المنتجات: '+error.message;return;}
+ if(!data.length){$('productList').textContent='لا توجد منتجات بعد.';return;}
+ $('productList').innerHTML=data.map(p=>`<div class="product">${p.image_url?`<img src="${p.image_url}" alt="">`:''}<div class="grow"><b>${safe(p.name)}</b><div>${Number(p.price||0).toLocaleString('ar-DZ')} دج — ${safe(p.category)}</div></div><button class="danger" onclick="deleteProduct('${p.id}')">حذف</button></div>`).join('');
+}
+function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+window.deleteProduct=async id=>{if(!confirm('هل تريد حذف هذا المنتج؟'))return;const {error}=await db.from('products').delete().eq('id',id);if(error)alert(error.message);else await loadProducts();};
+$('loginBtn').onclick=async()=>{status('loginStatus','جارٍ تسجيل الدخول...');const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});status('loginStatus',error?'تعذر الدخول: '+error.message:'');if(!error)await refreshAuth();};
+$('logoutBtn').onclick=async()=>{await db.auth.signOut();await refreshAuth();};
+$('saveSettings').onclick=async()=>{
+ const row={id:1,store_name:$('storeName').value.trim()||'MODA MEN',whatsapp:$('whatsapp').value.trim(),description:$('storeDesc').value.trim()};
+ const {error}=await db.from('store_settings').upsert(row);
+ status('settingsStatus',error?'تعذر الحفظ: '+error.message:'تم حفظ إعدادات المتجر.');
+};
+$('addProduct').onclick=async()=>{
+ const name=$('pName').value.trim(),price=Number($('pPrice').value),category=$('pCategory').value,file=$('pImage').files[0];
+ if(!name||!Number.isFinite(price)||price<0){status('productStatus','أدخل اسم المنتج وسعرًا صحيحًا.');return;}
+ status('productStatus','جارٍ إضافة المنتج...');
+ let image_url=null;
+ if(file){
+  const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+  const path=crypto.randomUUID()+'.'+ext;
+  const {error:uploadError}=await db.storage.from('product-images').upload(path,file,{upsert:false,contentType:file.type});
+  if(uploadError){status('productStatus','فشل رفع الصورة: '+uploadError.message);return;}
+  const {data}=db.storage.from('product-images').getPublicUrl(path);image_url=data.publicUrl;
+ }
+ const {error}=await db.from('products').insert({name,price,category,description:$('pDescription').value.trim(),image_url});
+ if(error){status('productStatus','فشلت إضافة المنتج: '+error.message);return;}
+ $('pName').value='';$('pPrice').value='';$('pDescription').value='';$('pImage').value='';
+ status('productStatus','تمت إضافة المنتج بنجاح.');await loadProducts();
+};
+db.auth.onAuthStateChange(()=>{setTimeout(refreshAuth,0);});
+refreshAuth();
+</script></body></html>

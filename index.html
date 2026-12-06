@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MODA MEN | أزياء رجالية</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f5f3ef;color:#171717}
+header{background:#151515;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{font-size:24px;font-weight:bold;letter-spacing:1px}.sub{font-size:12px;color:#c9c9c9}
+.hero{padding:55px 7%;background:linear-gradient(90deg,rgba(0,0,0,.83),rgba(0,0,0,.25)),url('https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1600&q=80');background-color:#292929;background-position:center;background-size:cover;color:white;min-height:260px;display:flex;align-items:center}
+.hero h1{font-size:clamp(30px,5vw,52px);margin:0 0 12px}.hero p{font-size:17px;max-width:540px;line-height:1.8}
+main{padding:28px 5%;max-width:1250px;margin:auto}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 24px}
+button,.filter{border:0;border-radius:7px;padding:10px 18px;cursor:pointer;background:#e4e0d9;color:#111;font-weight:bold}
+.filter.active{background:#171717;color:white}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+.card{background:white;border-radius:12px;overflow:hidden;box-shadow:0 3px 14px #0000000c}
+.card img{width:100%;height:245px;object-fit:cover;display:block;cursor:zoom-in;background:#ddd}
+.info{padding:14px}.info h3{margin:0 0 8px}.price{font-weight:bold;color:#946b2d;font-size:18px}.desc{color:#666;line-height:1.6;font-size:13px;min-height:38px}
+.order{display:block;text-align:center;background:#171717;color:white;text-decoration:none;padding:11px;border-radius:7px;margin-top:12px}
+.empty{text-align:center;padding:35px;color:#777;grid-column:1/-1}
+#lightbox{display:none;position:fixed;inset:0;background:#000e;z-index:9;align-items:center;justify-content:center;padding:20px}
+#lightbox img{max-width:95vw;max-height:90vh;border-radius:8px}#lightbox button{position:absolute;top:18px;left:18px}
+footer{text-align:center;padding:25px;color:#777;font-size:12px}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// إعدادات الاتصال بمشروع Supabase
+const SUPABASE_URL = "https://exhtrkhvmtbalsaqoeow.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_wlLHKlRkBgxDFQfY5j-KRw_LHpVlQsy";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+</script>
+
+</head><body>
+<header><div><div class="logo" id="storeTitle">MODA MEN</div><div class="sub">أناقة الرجل تبدأ من هنا</div></div><div>ملابس رجالية • أحذية</div></header>
+<section class="hero"><div><h1>إطلالة تليق بك</h1><p>اكتشف تشكيلتنا من الملابس الرجالية والأحذية. اختر ما يناسبك واطلب مباشرة عبر واتساب.</p></div></section>
+<main>
+<h2>منتجاتنا</h2>
+<div class="toolbar">
+<button class="filter active" data-cat="الكل">الكل</button><button class="filter" data-cat="رجال">رجال</button><button class="filter" data-cat="أحذية">أحذية</button>
+</div>
+<div id="products" class="grid"><div class="empty">جارٍ تحميل المنتجات...</div></div>
+</main>
+<div id="lightbox" onclick="this.style.display='none'"><button onclick="event.stopPropagation();document.getElementById('lightbox').style.display='none'">إغلاق ✕</button><img id="largeImage" alt="صورة المنتج"></div>
+<footer>جميع الحقوق محفوظة © MODA MEN</footer>
+<script>
+let allProducts=[], currentCategory='الكل', shopPhone='';
+function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function loadSettings(){
+ const {data}=await db.from('store_settings').select('*').eq('id',1).maybeSingle();
+ if(data){document.getElementById('storeTitle').textContent=data.store_name||'MODA MEN';shopPhone=(data.whatsapp||'').replace(/\D/g,'');}
+}
+async function loadProducts(){
+ const box=document.getElementById('products');
+ const {data,error}=await db.from('products').select('*').order('created_at',{ascending:false});
+ if(error){box.innerHTML='<div class="empty">تعذر تحميل المنتجات. تحقق من إعدادات قاعدة البيانات.</div>';return;}
+ allProducts=data||[];renderProducts();
+}
+function renderProducts(){
+ const items=currentCategory==='الكل'?allProducts:allProducts.filter(p=>p.category===currentCategory);
+ const box=document.getElementById('products');
+ if(!items.length){box.innerHTML='<div class="empty">لا توجد منتجات في هذا القسم حاليًا.</div>';return;}
+ box.innerHTML=items.map(p=>`<article class="card">
+ ${p.image_url?`<img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}" onclick="showImage('${String(p.image_url).replace(/'/g,'%27')}')">`:`<div style="height:245px;background:#eee;display:grid;place-items:center;color:#888">لا توجد صورة</div>`}
+ <div class="info"><h3>${escapeHtml(p.name)}</h3><div class="price">${Number(p.price||0).toLocaleString('ar-DZ')} دج</div><p class="desc">${escapeHtml(p.description||'')}</p>
+ <a class="order" target="_blank" rel="noopener" href="${shopPhone?'https://wa.me/'+shopPhone+'?text='+encodeURIComponent('أريد طلب: '+p.name):'#'}">اطلب عبر واتساب</a></div></article>`).join('');
+}
+function showImage(src){document.getElementById('largeImage').src=src;document.getElementById('lightbox').style.display='flex';}
+document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');currentCategory=b.dataset.cat;renderProducts();}));
+(async()=>{await loadSettings();await loadProducts();})();
+</script></body></html>
